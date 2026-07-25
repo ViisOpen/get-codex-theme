@@ -9,7 +9,7 @@ import { stopInstalledInjector } from "../runtime/macos-lifecycle.mjs";
 test("macOS launcher finds every watcher without reading the full process table", async (t) => {
   const libraryRoot = await fs.mkdtemp(path.join(os.tmpdir(), "gct-lifecycle-"));
   t.after(() => fs.rm(libraryRoot, { recursive: true, force: true }));
-  const injectorPath = `${libraryRoot}/runtime/injector.mjs`;
+  const injectorPath = path.join(libraryRoot, "runtime", "injector.mjs");
   await fs.writeFile(path.join(libraryRoot, "runtime-state.json"), JSON.stringify({ injectorPid: 414 }));
   const commands = new Map([
     [410, `/opt/node ${injectorPath} --watch --port 9342 --library ${libraryRoot}`],

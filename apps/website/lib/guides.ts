@@ -2,10 +2,14 @@ export type Guide = {
   slug: string;
   title: string;
   shortTitle: string;
+  metaTitle?: string;
   description: string;
   keyword: string;
   readTime: string;
   sections: { heading: string; paragraphs: string[]; bullets?: string[] }[];
+  faq?: { question: string; answer: string }[];
+  resources?: { label: string; href: string; description: string }[];
+  updatedAt?: string;
 };
 
 export const guides: Guide[] = [
@@ -225,30 +229,97 @@ export const guides: Guide[] = [
   },
   {
     slug: "codex-appearance-settings",
-    title: "Codex Appearance Settings Explained",
-    shortTitle: "Appearance Settings",
+    title: "Codex Appearance Settings: Themes, Colors, Fonts & Sharing",
+    shortTitle: "Codex Appearance Settings",
+    metaTitle: "Codex Appearance Settings: Themes, Colors, Fonts & Sharing",
     description:
-      "Understand Codex base themes, accents, foreground and background colors, UI fonts, code fonts, and theme sharing.",
+      "Learn where Codex Appearance settings live, what each native theme control changes, how sharing works, and when a custom visual theme uses a separate unofficial layer.",
     keyword: "Codex appearance settings",
-    readTime: "5 min",
+    readTime: "8 min",
+    updatedAt: "2026-07-24",
     sections: [
       {
-        heading: "Native appearance controls",
+        heading: "Open Codex Appearance settings",
         paragraphs: [
-          "Codex Desktop exposes a native appearance layer for base mode, accent, background and foreground colors, and UI and code fonts. Start there when you want the most update-resistant result.",
+          "Open Settings from the Codex app menu, then choose Appearance. The desktop shortcut is Cmd+, on macOS or Ctrl+, on Windows. Start here whenever you want the most update-resistant way to change how Codex looks.",
+          "The current official settings documentation describes controls for a base theme, accent color, background color, foreground color, UI font, code font, and sharing a custom theme.",
         ],
       },
       {
-        heading: "Shareable themes",
+        heading: "Choose a base theme first",
         paragraphs: [
-          "A shared native theme should preserve readable contrast across task content, code, diffs, menus, and composer controls. Test every exported theme on the current stable app before publishing it.",
+          "The base theme establishes the overall light or dark foundation. Choose the foundation that matches your room lighting and normal working hours before fine-tuning individual colors.",
+          "A good base keeps the task surface, sidebar, menus, composer, code, and diff states readable without relying on decorative artwork.",
         ],
       },
       {
-        heading: "Where visual themes differ",
+        heading: "Adjust accent, background, and foreground",
         paragraphs: [
-          "Image backgrounds and decorative layout treatments go beyond the publicly described native controls. Treat them as a separate visual compatibility layer and always provide a restore path.",
+          "Accent color controls emphasis such as active controls and selected states. Background and foreground colors define the primary surface and text relationship. Treat the three values as one contrast system instead of choosing each color in isolation.",
         ],
+        bullets: [
+          "Check normal text, muted labels, links, and keyboard focus states.",
+          "Open a real task with code and a diff instead of judging only an empty home screen.",
+          "Test the same settings in a narrow window and in your usual light or dark environment.",
+        ],
+      },
+      {
+        heading: "Set UI and code fonts separately",
+        paragraphs: [
+          "Codex Appearance settings let you change the UI font and code font independently. Use the UI font for comfortable navigation and reading, then choose a code font with clear punctuation, brackets, and similar-looking characters.",
+          "After changing either font, inspect dense tool output and long file paths. A font that looks attractive in a short label can become tiring in an extended coding session.",
+        ],
+      },
+      {
+        heading: "Share a custom native theme",
+        paragraphs: [
+          "The official desktop settings support sharing your custom theme with other people. Before sharing, verify the theme in the current stable app and describe whether it was designed for a light or dark foundation.",
+          "Keep a known-good built-in appearance available as the return path. Recipients should be able to compare the shared look with a stock baseline without changing unrelated Codex settings.",
+        ],
+      },
+      {
+        heading: "Know what is outside native Appearance",
+        paragraphs: [
+          "A native Appearance theme changes the controls documented by Codex. Artwork-heavy backgrounds, route-aware overlays, and decorative layout treatments are a different category and should not be described as built-in Codex features.",
+          "Get Codex Theme labels those advanced visual packs as unofficial. They use a separate, reversible local compatibility layer, remain outside the signed application package, and need their own activation and restore instructions.",
+        ],
+      },
+      {
+        heading: "Do not confuse desktop and CLI themes",
+        paragraphs: [
+          "Codex Desktop Appearance and the Codex CLI theme picker are separate systems. In the CLI, run /theme to preview and save a terminal theme. Custom CLI themes use .tmTheme files placed in $CODEX_HOME/themes.",
+          "A desktop theme should not claim to configure terminal syntax highlighting, and a CLI .tmTheme file should not be presented as a full desktop Appearance theme.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        question: "Where is Appearance in Codex?",
+        answer: "Open Settings from the Codex desktop app menu and choose Appearance. You can open Settings with Cmd+, on macOS or Ctrl+, on Windows.",
+      },
+      {
+        question: "Can Codex change both the UI font and code font?",
+        answer: "Yes. The official Appearance settings document separate UI and code font controls, along with base theme, accent, background, and foreground colors.",
+      },
+      {
+        question: "Will a downloaded visual pack appear as a native Codex theme?",
+        answer: "Not necessarily. Native Appearance themes and unofficial artwork-heavy visual packs are separate delivery paths. Advanced backgrounds should be labeled clearly and include their own restore method.",
+      },
+      {
+        question: "Are Codex Desktop themes the same as Codex CLI themes?",
+        answer: "No. The desktop app uses Appearance settings. The CLI uses the /theme picker and supports custom .tmTheme files in $CODEX_HOME/themes.",
+      },
+    ],
+    resources: [
+      {
+        label: "Official desktop app settings",
+        href: "https://learn.chatgpt.com/docs/reference/settings",
+        description: "Current official reference for Settings, including the native Appearance controls.",
+      },
+      {
+        label: "Official Codex CLI customization",
+        href: "https://learn.chatgpt.com/docs/cli-customization",
+        description: "Current official reference for the CLI theme picker and custom .tmTheme files.",
       },
     ],
   },

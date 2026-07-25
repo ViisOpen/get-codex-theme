@@ -4,6 +4,7 @@ import { apiError, toErrorResponse } from "../../../_lib/http";
 import { safeOrigin } from "../../../_lib/security";
 import { findPublishedSubmission } from "../../../_lib/submissions";
 import { themeAssets } from "../../../_lib/assets";
+import { recordThemeDownload } from "../../../_lib/downloads";
 
 export async function GET(request: Request, context: { params: Promise<{ slug: string }> }) {
   try {
@@ -35,9 +36,18 @@ export async function GET(request: Request, context: { params: Promise<{ slug: s
     if (requestedVersion && requestedVersion !== pack.version) {
       return apiError(404, "theme_version_not_found", "That theme version is not available.");
     }
+    await recordThemeDownload(request, slug, pack.version).catch((error) => {
+      console.error(JSON.stringify({
+        level: "warn",
+        message: "Theme download metric failed",
+        themeId: slug,
+        version: pack.version,
+        error: error instanceof Error ? error.message : String(error),
+      }));
+    });
     return new Response(pack.bytes.buffer as ArrayBuffer, {
       headers: {
-        "Cache-Control": "public, max-age=300, s-maxage=3600",
+        "Cache-Control": "private, no-store",
         "Content-Disposition": `attachment; filename="${pack.filename}"`,
         "Content-Length": String(pack.bytes.byteLength),
         "Content-Type": "application/zip",

@@ -5,11 +5,15 @@ export function CreateThemeWorkflow({
   id = "create-with-codex",
   returnTo = "/create",
   startingDirection,
+  startingBrief,
+  startingRequestId,
 }: {
   className?: string;
   id?: string;
   returnTo?: string;
   startingDirection?: string;
+  startingBrief?: string;
+  startingRequestId?: string;
 }) {
-  return <section className={className} id={id}><AccountCreateWizard returnTo={returnTo} startingDirection={startingDirection} /></section>;
+  return <section className={className} id={id}><AccountCreateWizard returnTo={returnTo} startingBrief={startingBrief} startingDirection={startingDirection} startingRequestId={startingRequestId} /></section>;
 }

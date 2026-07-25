@@ -17,7 +17,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const publisher = await requirePublisher();
     const { id } = await context.params;
     const edit = new URL(request.url).searchParams.get("mode") === "edit";
-    const { session, code, discardedDraftKeys, discardedArchiveKey } = await resumePublishSession(id, publisher.id, { edit });
+    const { session, code, discardedDraftKeys, discardedArchiveKey, repairContext } = await resumePublishSession(id, publisher.id, { edit });
     const discardedAssets = [...discardedDraftKeys, ...(discardedArchiveKey ? [discardedArchiveKey] : [])];
     if (discardedAssets.length) await themeAssets().delete(discardedAssets).catch(() => undefined);
     return json({
@@ -25,7 +25,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       ...(code ? {
         capability: "build" as const,
         capabilityCode: code,
-        prompt: buildCodexBuildPrompt(origin, code, session.buildTokenExpiresAt, publishSessionAuthorProfiles(session)),
+        prompt: buildCodexBuildPrompt(origin, code, session.buildTokenExpiresAt, publishSessionAuthorProfiles(session), repairContext),
       } : {}),
     });
   } catch (error) {

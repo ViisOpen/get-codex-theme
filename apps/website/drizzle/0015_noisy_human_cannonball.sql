@@ -1,0 +1,2 @@
+ALTER TABLE `publish_sessions` ADD `creator_identity_id` text REFERENCES creator_identities(id);--> statement-breakpoint
+CREATE INDEX `publish_sessions_creator_created_idx` ON `publish_sessions` (`creator_identity_id`,`created_at`);

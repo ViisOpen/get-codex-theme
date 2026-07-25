@@ -213,6 +213,75 @@ test("private reports are same-origin, bounded, rate-limited, and do not store r
   assert.match(security, /return requestUrl\.origin/);
 });
 
+test("community identity, download, and request migrations keep public data separate from private actors", async () => {
+  const [migration, sessionMigration, fulfillmentMigration, schema, security, downloads, requests, createRoute, voteRoute, claimRoute, publishRoute, finalizeRoute] = await Promise.all([
+    readFile(new URL("../drizzle/0014_sparkling_pretty_boy.sql", import.meta.url), "utf8"),
+    readFile(new URL("../drizzle/0015_noisy_human_cannonball.sql", import.meta.url), "utf8"),
+    readFile(new URL("../drizzle/0016_shocking_proteus.sql", import.meta.url), "utf8"),
+    readFile(new URL("../db/schema.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/_lib/community-security.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/_lib/downloads.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/_lib/theme-requests.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/community/requests/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/community/requests/[id]/vote/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/community/requests/[id]/claim/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/publish/sessions/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/publish/sessions/[id]/finalize/route.ts", import.meta.url), "utf8"),
+  ]);
+  assert.match(migration, /CREATE TABLE `creator_identities`/);
+  assert.match(migration, /creator_identities_platform_username_unique/);
+  assert.match(migration, /CREATE TABLE `theme_download_daily`/);
+  assert.match(migration, /CREATE TABLE `theme_download_dedup`/);
+  assert.match(migration, /CREATE TABLE `theme_requests`/);
+  assert.match(migration, /CREATE TABLE `theme_request_votes`/);
+  assert.match(sessionMigration, /ADD `creator_identity_id` text REFERENCES creator_identities/);
+  assert.match(fulfillmentMigration, /ADD `theme_request_id` text REFERENCES theme_requests/);
+  assert.doesNotMatch(schema, /rawIp|ipAddress|requesterEmail|requesterName/i);
+  assert.match(security, /COMMUNITY_WRITES_ENABLED/);
+  assert.match(security, /COMMUNITY_HASH_SECRET/);
+  assert.match(security, /DOWNLOAD_HASH_SECRET/);
+  assert.match(security, /HMAC/);
+  assert.match(downloads, /themeDownloadDedup/);
+  assert.match(downloads, /onConflictDoNothing/);
+  assert.doesNotMatch(downloads, /cf-connecting-ip/i);
+  assert.match(requests, /\[\[3600, 3\], \[86400, 8\]\]/);
+  for (const route of [createRoute, voteRoute, claimRoute]) {
+    assert.match(route, /requireCommunityWritesEnabled/);
+    assert.match(route, /requireTrustedBrowserMutation/);
+    assert.match(route, /requirePublisher/);
+    assert.match(route, /enforceThemeRequestRateLimit/);
+  }
+  assert.match(claimRoute, /ensureCreatorIdentity/);
+  assert.match(createRoute, /normalizeCommunityText/);
+  assert.match(publishRoute, /theme_request_not_claimed/);
+  assert.match(publishRoute, /claimedCreatorIdentityId, creatorIdentity\.id/);
+  assert.match(finalizeRoute, /fulfillThemeRequest/);
+});
+
+test("new public community pages expose platform-scoped creators and a safety-gated request flow", async () => {
+  const [community, creators, creator, collections, requests, requestBoard, docs, policy] = await Promise.all([
+    readFile(new URL("../app/community/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/creators/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/creators/[platform]/[username]/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/collections/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/requests/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../components/RequestBoard.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../lib/docs.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/legal/content-policy/page.tsx", import.meta.url), "utf8"),
+  ]);
+  assert.match(community, /rising creators/i);
+  assert.match(creators, /Public creator identities/i);
+  assert.match(creator, /publisher-provided X/i);
+  assert.match(creator, /Internal account identifiers/i);
+  assert.match(collections, /paid placement/i);
+  assert.match(requests, /same public GitHub or X identity/i);
+  assert.match(requestBoard, /quarantine, file decoding, and automated content-safety checks/i);
+  assert.match(requestBoard, /create\?request=/);
+  assert.match(docs, /Two token boundary/);
+  assert.match(docs, /The build token can validate/);
+  assert.match(policy, /Authentic community activity/);
+});
+
 test("commercial API and user-delivery routes are absent", async () => {
   const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
   assert.equal(pkg.dependencies.stripe, undefined);

@@ -67,7 +67,18 @@ export default function RootLayout({
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify([
-            { "@context": "https://schema.org", "@type": "Organization", name: "Get Codex Theme", url: "https://getcodextheme.com", logo: "https://getcodextheme.com/favicon-v2.png" },
+            {
+              "@context": "https://schema.org",
+              "@type": "Organization",
+              "@id": "https://getcodextheme.com/#organization",
+              name: "Get Codex Theme",
+              url: "https://getcodextheme.com",
+              logo: "https://getcodextheme.com/favicon-v2.png",
+              sameAs: [
+                "https://github.com/ViisOpen/get-codex-theme",
+                "https://www.npmjs.com/package/get-codex-theme",
+              ],
+            },
             { "@context": "https://schema.org", "@type": "WebSite", name: "Get Codex Theme", url: "https://getcodextheme.com" },
           ]) }}
         />

@@ -23,7 +23,8 @@ export function SiteHeader({ transparent = false }: { transparent?: boolean }) {
         <Link href="/themes">Themes</Link>
         <Link href="/themes/concepts">Concepts</Link>
         <Link href="/create">Create</Link>
-        <Link href="/guides">Guides</Link>
+        <Link href="/community">Community</Link>
+        <Link href="/docs">Docs</Link>
         <Link href="/publish">Publish</Link>
         <a href={site.github} rel="noreferrer" target="_blank">GitHub</a>
       </nav>
@@ -34,7 +35,8 @@ export function SiteHeader({ transparent = false }: { transparent?: boolean }) {
           <Link href="/themes">Themes</Link>
           <Link href="/themes/concepts">Concepts</Link>
           <Link href="/create">Create</Link>
-          <Link href="/guides">Guides</Link>
+          <Link href="/community">Community</Link>
+          <Link href="/docs">Docs</Link>
           <Link href="/publish">Publish</Link>
           <a href={site.github}>GitHub</a>
         </nav>

@@ -38,13 +38,16 @@
   ],
   "vars": {
     "SITE_URL": "https://getcodextheme.com",
-    "ENVIRONMENT": "production"
+    "ENVIRONMENT": "production",
+    "COMMUNITY_WRITES_ENABLED": "true"
   },
   "secrets": {
     "required": [
       "NEON_AUTH_BASE_URL",
       "NEON_AUTH_COOKIE_SECRET",
-      "LIKE_HASH_SECRET"
+      "LIKE_HASH_SECRET",
+      "COMMUNITY_HASH_SECRET",
+      "DOWNLOAD_HASH_SECRET"
     ]
   },
   "observability": {

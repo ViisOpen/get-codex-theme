@@ -26,9 +26,10 @@ export async function generateMetadata({ params }: GuidePageProps): Promise<Meta
   const { slug } = await params;
   const guide = getGuide(slug);
   if (!guide) return {};
+  const modifiedTime = guide.updatedAt ?? "2026-07-16";
 
   return {
-    title: guide.shortTitle,
+    title: guide.metaTitle ?? guide.shortTitle,
     description: guide.description,
     keywords: [guide.keyword, "Codex themes", "Codex Desktop customization", "custom Codex theme"],
     alternates: { canonical: absoluteUrl(`/guides/${guide.slug}`) },
@@ -38,7 +39,7 @@ export async function generateMetadata({ params }: GuidePageProps): Promise<Meta
       type: "article",
       url: absoluteUrl(`/guides/${guide.slug}`),
       publishedTime: "2026-07-16",
-      modifiedTime: "2026-07-16",
+      modifiedTime,
       images: [{ url: absoluteUrl("/og.png"), width: 1200, height: 630, alt: `${guide.shortTitle} guide` }],
     },
   };
@@ -53,6 +54,7 @@ export default async function GuideDetailPage({ params }: GuidePageProps) {
   const relatedGuides = [1, 2, 3].map((offset) => guides[(currentIndex + offset) % guides.length]);
   const featuredTheme = themes[currentIndex % themes.length];
   const articleText = guide.sections.flatMap((section) => [section.heading, ...section.paragraphs, ...(section.bullets ?? [])]).join(" ");
+  const modifiedTime = guide.updatedAt ?? "2026-07-16";
 
   const schema = [
     {
@@ -62,13 +64,13 @@ export default async function GuideDetailPage({ params }: GuidePageProps) {
       description: guide.description,
       url: absoluteUrl(`/guides/${guide.slug}`),
       datePublished: "2026-07-16",
-      dateModified: "2026-07-16",
+      dateModified: modifiedTime,
       image: absoluteUrl("/og.png"),
       articleSection: "Codex Themes",
       keywords: `${guide.keyword}, Codex themes, Codex Desktop customization`,
       articleBody: articleText,
-      author: { "@type": "Organization", name: "Get Codex Theme", url: absoluteUrl("/") },
-      publisher: { "@type": "Organization", name: "Get Codex Theme", url: absoluteUrl("/") },
+      author: { "@type": "Organization", "@id": `${absoluteUrl("/")}#organization`, name: "Get Codex Theme", url: absoluteUrl("/") },
+      publisher: { "@type": "Organization", "@id": `${absoluteUrl("/")}#organization`, name: "Get Codex Theme", url: absoluteUrl("/") },
       isPartOf: { "@type": "WebSite", name: "Get Codex Theme", url: absoluteUrl("/") },
     },
     {
@@ -80,11 +82,20 @@ export default async function GuideDetailPage({ params }: GuidePageProps) {
         { "@type": "ListItem", position: 3, name: guide.shortTitle, item: absoluteUrl(`/guides/${guide.slug}`) },
       ],
     },
+    ...(guide.faq ? [{
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: guide.faq.map((item) => ({
+        "@type": "Question",
+        name: item.question,
+        acceptedAnswer: { "@type": "Answer", text: item.answer },
+      })),
+    }] : []),
   ];
 
   return (
     <SeoPageShell
-      eyebrow={`${guide.keyword} · ${guide.readTime} read`}
+      eyebrow={`${guide.keyword} · ${guide.readTime} read${guide.updatedAt ? " · Updated Jul 24, 2026" : ""}`}
       title={guide.title}
       description={<p>{guide.description}</p>}
       breadcrumbs={[{ label: "Home", href: "/" }, { label: "Guides", href: "/guides" }, { label: guide.shortTitle }]}
@@ -121,6 +132,20 @@ export default async function GuideDetailPage({ params }: GuidePageProps) {
           <div className="mt-16 border-t border-white/10 pt-8 text-sm leading-7 text-white/58">
             <p><strong className="font-medium text-white/72">Compatibility note:</strong> Native Codex appearance controls and advanced visual image layers are different. Get Codex Theme labels the delivery path and never treats an experimental visual layer as an official Appearance feature.</p>
           </div>
+          {guide.resources ? (
+            <section className="mt-12 rounded-3xl border border-white/10 bg-white/[0.035] p-6 sm:p-8" aria-labelledby="guide-sources">
+              <p className="text-xs font-medium uppercase tracking-[0.18em] text-[#b8adff]">Primary sources</p>
+              <h2 className="mt-4 [font-family:var(--font-heading)] text-4xl" id="guide-sources">Verify the current Codex behavior.</h2>
+              <div className="mt-7 grid gap-4">
+                {guide.resources.map((resource) => (
+                  <a className="rounded-2xl border border-white/10 bg-[#111216] p-5 transition hover:border-white/25" href={resource.href} key={resource.href} rel="noreferrer" target="_blank">
+                    <span className="text-white">{resource.label} ↗</span>
+                    <span className="mt-2 block text-sm leading-6 text-white/52">{resource.description}</span>
+                  </a>
+                ))}
+              </div>
+            </section>
+          ) : null}
         </article>
 
         <aside className="space-y-5 lg:sticky lg:top-24 lg:self-start">
@@ -138,6 +163,23 @@ export default async function GuideDetailPage({ params }: GuidePageProps) {
           </div>
         </aside>
       </div>
+
+      {guide.faq ? (
+        <section className="border-t border-white/10 bg-[#0d0e11]">
+          <div className={sectionClass}>
+            <p className="text-xs uppercase tracking-[0.2em] text-[#a99cff]">Codex Appearance FAQ</p>
+            <h2 className="mt-4 max-w-3xl [font-family:var(--font-heading)] text-5xl sm:text-6xl">Practical answers before you change the look.</h2>
+            <div className="mt-10 grid gap-4 md:grid-cols-2">
+              {guide.faq.map((item) => (
+                <article className="rounded-3xl border border-white/10 bg-white/[0.035] p-7" key={item.question}>
+                  <h3 className="text-lg font-medium leading-7">{item.question}</h3>
+                  <p className="mt-4 leading-7 text-white/58">{item.answer}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       <section className="border-y border-white/10 bg-white/[0.025]">
         <div className={sectionClass}>

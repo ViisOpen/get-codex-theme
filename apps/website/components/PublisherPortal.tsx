@@ -28,10 +28,11 @@ type DraftPreview = {
 type PublishSession = {
   id: string; status: PublishStatus; expiresAt: string; termsVersion: string;
   category: string; authorPlatform: "github" | "x"; authorUrl: string; authorUsername?: string | null;
+  themeRequestId?: string | null;
   authors: AuthorProfile[];
   themeId?: string | null; version?: string | null; attemptCount: number;
   riskLevel?: "low" | "blocked" | null; decisionReason?: string | null;
-  validation?: { errors?: string[]; warnings?: string[]; coverage?: unknown };
+  validation?: { code?: string; errors?: string[]; guidance?: string[]; warnings?: string[]; coverage?: unknown };
   draft?: DraftPreview | null; authorConfirmedAt?: string | null; rightsConfirmedAt?: string | null;
   createdAt: string; updatedAt: string;
 };
@@ -43,13 +44,13 @@ const submissionStatusCopy = { published: "Published", failed: "Not published", 
 const publishStatusCopy: Record<PublishStatus, string> = {
   created: "Legacy session", build_created: "Waiting for Codex", draft_ready: "Ready to confirm", author_confirmed: "Author confirmed",
   publish_token_issued: "Ready to publish", preflight_passed: "Publish preflight passed", uploaded: "Archive received",
-  validating: "Server validating", published: "Published", failed: "Validation failed", expired: "Expired", revoked: "Revoked",
+  validating: "Server validating", published: "Published", failed: "Publication failed", expired: "Expired", revoked: "Revoked",
 };
 const terminalStatuses = new Set<PublishStatus>(["published", "failed", "expired", "revoked"]);
 const draftConfirmationStatuses = new Set<PublishStatus>(["draft_ready", "author_confirmed"]);
 const editableActivityStatuses = new Set<PublishStatus>(["draft_ready", "author_confirmed", "publish_token_issued", "published", "failed", "expired"]);
 
-export function PublisherPortal() {
+export function PublisherPortal({ themeRequestId }: { themeRequestId?: string }) {
   const authSession = usePublisherSession();
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [publishSessions, setPublishSessions] = useState<PublishSession[]>([]);
@@ -154,7 +155,7 @@ export function PublisherPortal() {
       const response = await fetch("/api/publish/sessions", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID().replaceAll("-", "") },
-        body: JSON.stringify({ authorPlatform: selectedAuthorPlatform }),
+        body: JSON.stringify({ authorPlatform: selectedAuthorPlatform, themeRequestId }),
       });
       const payload = await response.json() as { session?: PublishSession; capability?: "build"; capabilityCode?: string; prompt?: string; error?: { message?: string } };
       if (!response.ok || !payload.session || !payload.capabilityCode || !payload.prompt) throw new Error(payload.error?.message ?? "Could not create a secure build session.");
@@ -204,9 +205,13 @@ export function PublisherPortal() {
   async function resumeActivity(mode: "resume" | "edit" = "resume") {
     if (!active) return;
     if (mode === "edit") {
-      const confirmed = window.confirm(active.status === "published"
-        ? "Edit this published theme with Codex? A new publishing activity will be created. The published version will remain unchanged, and the edited theme must use a new version number."
-        : "Edit this draft with Codex? Its current private previews and capability codes will be replaced with a new Session Prompt.");
+      const confirmed = window.confirm(
+        active.status === "published"
+          ? "Edit this published theme with Codex? A new publishing activity will be created. The published version will remain unchanged, and the edited theme must use a new version number."
+          : active.status === "failed"
+            ? "Fix this failed publication with Codex? A new Repair Prompt will include the server errors. Current private previews and capability codes will be replaced."
+            : "Edit this draft with Codex? Its current private previews and capability codes will be replaced with a new Session Prompt.",
+      );
       if (!confirmed) return;
     }
     setResuming(true); setErrors([]); setMessage("");
@@ -222,7 +227,9 @@ export function PublisherPortal() {
       setPublishSessions((items) => mergeSession(items, payload.session as PublishSession));
       setShowCode(false); setNow(Date.now());
       setMessage(mode === "edit"
-        ? "A new Session Prompt is ready. Paste it into Codex to edit the local theme pack, regenerate previews, and validate the next draft."
+        ? active.status === "failed"
+          ? "A Repair Prompt is ready with the previous server errors and required fixes. Paste it into Codex to repair and resubmit the local theme pack."
+          : "A new Session Prompt is ready. Paste it into Codex to edit the local theme pack, regenerate previews, and validate the next draft."
         : payload.prompt ? "A replacement Session Prompt was created. The previous private code is no longer valid." : "Draft restored. Review it before creating a new publishing session.");
     } catch (cause) { setErrors([cause instanceof Error ? cause.message : "Could not resume this publishing activity."]); }
     finally { setResuming(false); }
@@ -339,12 +346,12 @@ export function PublisherPortal() {
         {active.status === "publish_token_issued" && !active.prompt ? <p className="publish-decision"><strong>Codex is continuing</strong>The exact release is authorized. The waiting CLI received its encrypted final capability and will update this activity automatically.</p> : null}
         <div className="publish-session-actions">
           {(active.status === "build_created" && !active.prompt) || active.status === "expired" ? <button className="button button--dark" disabled={resuming} onClick={() => void resumeActivity()} type="button">{resuming ? <><SpinnerGap className="spin" size={16} /> Resuming…</> : <><ArrowRight size={16} /> {active.draft ? "Resume draft" : "Create replacement Session Prompt"}</>}</button> : null}
-          {active.draft && editableActivityStatuses.has(active.status) ? <button className="button" disabled={resuming} onClick={() => void resumeActivity("edit")} type="button">{resuming ? <><SpinnerGap className="spin" size={16} /> Preparing…</> : <><Robot size={16} /> Edit with Codex</>}</button> : null}
+          {active.draft && editableActivityStatuses.has(active.status) ? <button className="button" disabled={resuming} onClick={() => void resumeActivity("edit")} type="button">{resuming ? <><SpinnerGap className="spin" size={16} /> Preparing…</> : <><Robot size={16} /> {active.status === "failed" ? "Fix with Codex" : "Edit with Codex"}</>}</button> : null}
           <button className="icon-text-button" disabled={removingSessionId === active.id} onClick={() => void removeActivity(active.id)} type="button"><Trash size={16} /> {removingSessionId === active.id ? "Removing…" : "Remove activity"}</button>
         </div>
         {active.status === "build_created" && !active.prompt ? <p className="publish-decision"><strong>Private code not stored</strong>This activity can continue, but its one-time Session Prompt cannot be shown again. Create a replacement prompt to invalidate the old code.</p> : null}
         {active.decisionReason ? <p className="publish-decision"><strong>Decision</strong>{active.decisionReason}</p> : null}
-        {active.validation?.errors?.length ? <div className="validation-report validation-report--error" role="alert"><strong><WarningCircle size={18} weight="fill" /> Server validation</strong><ul>{active.validation.errors.map((error) => <li key={error}>{error}</li>)}</ul></div> : null}
+        {active.validation?.errors?.length ? <div className="validation-report validation-report--error" role="alert"><strong><WarningCircle size={18} weight="fill" /> Why publication failed</strong><ul>{active.validation.errors.map((error) => <li key={error}>{error}</li>)}</ul>{active.validation.guidance?.length ? <><strong>How Codex will repair it</strong><ul>{active.validation.guidance.map((item) => <li key={item}>{item}</li>)}</ul></> : null}</div> : null}
       </div> : null}
       {message ? <p className="form-success" role="status"><CheckCircle size={18} weight="fill" />{message}</p> : null}
       {errors.length ? <div className="validation-report validation-report--error" role="alert"><strong><WarningCircle size={18} weight="fill" /> Publishing error</strong><ul>{errors.map((error) => <li key={error}>{error}</li>)}</ul></div> : null}
@@ -354,7 +361,7 @@ export function PublisherPortal() {
       <div className="portal-section-heading"><span className="eyebrow">RECENT ACTIVITY</span><button className="text-button" disabled={loading} onClick={() => { setLoading(true); void load(); }} type="button">Refresh</button></div>
       {loading && !publishSessions.length ? <p className="muted-row"><SpinnerGap className="spin" size={17} /> Loading…</p> : null}
       {!loading && !publishSessions.length ? <div className="empty-submissions"><Clock size={25} /><h3>No publishing sessions yet</h3><p>Choose one public contributor profile and create the single Prompt that Codex will use from draft through release.</p></div> : null}
-      <div className="submission-list publish-session-list">{publishSessions.map((item) => <article className="submission-row publish-activity-row" key={item.id}><div className="publish-activity-status"><span className={`status-pill status-pill--publish-${item.status}`}>{publishStatusCopy[item.status]}</span><button aria-label={`Remove ${item.themeId ? `${item.themeId} ${item.version}` : "publishing activity"}`} className="activity-remove-button" disabled={removingSessionId === item.id} onClick={() => void removeActivity(item.id)} title="Remove from recent activity" type="button">{removingSessionId === item.id ? <SpinnerGap className="spin" size={15} /> : <Trash size={15} />}</button></div><button className="publish-activity-open" onClick={() => openActivity(item)} type="button"><span><strong>{item.themeId ? `${item.themeId}@${item.version}` : "Awaiting Build validation"}</strong><small>{item.decisionReason ?? `Created ${formatDate(item.createdAt)} · build attempt ${item.attemptCount}/3`}</small></span><span>{item.draft && !terminalStatuses.has(item.status) ? "Continue" : "Open"} <ArrowRight size={14} /></span></button></article>)}</div>
+      <div className="submission-list publish-session-list">{publishSessions.map((item) => <article className="submission-row publish-activity-row" key={item.id}><div className="publish-activity-status"><span className={`status-pill status-pill--publish-${item.status}`}>{publishStatusCopy[item.status]}</span><button aria-label={`Remove ${item.themeId ? `${item.themeId} ${item.version}` : "publishing activity"}`} className="activity-remove-button" disabled={removingSessionId === item.id} onClick={() => void removeActivity(item.id)} title="Remove from recent activity" type="button">{removingSessionId === item.id ? <SpinnerGap className="spin" size={15} /> : <Trash size={15} />}</button></div><button className="publish-activity-open" onClick={() => openActivity(item)} type="button"><span><strong>{item.themeId ? `${item.themeId}@${item.version}` : "Awaiting Build validation"}</strong><small>{item.validation?.errors?.[0] ?? item.decisionReason ?? `Created ${formatDate(item.createdAt)} · build attempt ${item.attemptCount}/3`}</small></span><span>{item.draft && !terminalStatuses.has(item.status) ? "Continue" : "Open"} <ArrowRight size={14} /></span></button></article>)}</div>
       {submissions.length ? <div className="published-history"><span className="eyebrow">THEME RELEASES</span><div className="submission-list">{submissions.map((item) => { const authors = item.authors?.length ? item.authors : item.authorUrl && item.authorPlatform ? [{ platform: item.authorPlatform, provider: item.authorPlatform, username: item.author ?? "Author", displayName: item.author ?? "Author", url: item.authorUrl }] : []; return <article className="submission-row" key={item.id}><span className={`status-pill status-pill--${item.status}`}>{submissionStatusCopy[item.status]}</span><h3>{item.name}</h3><p><code>{item.themeId}@{item.version}</code> · {formatDate(item.createdAt)}</p>{item.status === "published" ? <><p className="submission-author">Published in {item.category ?? "aesthetic"}{authors.map((author) => <span key={author.platform}> · <a href={author.url} rel="noreferrer" target="_blank">{author.displayName} on {author.platform === "x" ? "X" : "GitHub"} ↗</a></span>)}</p><code className="install-command">{installCommand(item.themeId, item.version)}</code></> : null}</article>; })}</div></div> : null}
     </section>
 

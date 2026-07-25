@@ -1,0 +1,2 @@
+ALTER TABLE `publish_sessions` ADD `theme_request_id` text REFERENCES theme_requests(id);--> statement-breakpoint
+CREATE INDEX `publish_sessions_request_created_idx` ON `publish_sessions` (`theme_request_id`,`created_at`);

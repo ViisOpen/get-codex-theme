@@ -11,6 +11,7 @@ import { ThemeMockup } from "./ThemeMockup";
 import styles from "./HomeThemeStream.module.css";
 
 const BATCH_SIZE = 12;
+const creatorPath = (platform: "github" | "x", username: string) => `/creators/${platform}/${encodeURIComponent(username.normalize("NFKC").toLowerCase())}`;
 
 const filters = [
   { id: "all", label: "All" },
@@ -196,7 +197,7 @@ export function HomeThemeStream({ themes, concepts }: { themes: GalleryTheme[]; 
                   </div>
                 </Link>
                 <div className={styles.cardFooter}>
-                  <span className={styles.authorLinks}>By {item.authors.map((author, index) => <span key={author.platform}>{index ? " · " : ""}<a href={author.url} rel="noreferrer" target="_blank">{author.displayName} on {author.platform === "x" ? "X" : "GitHub"} <span aria-hidden="true">↗</span></a></span>)}</span>
+                  <span className={styles.authorLinks}>By {item.authors.map((author, index) => <span key={author.platform}>{index ? " · " : ""}<Link href={creatorPath(author.platform, author.username)}>{author.displayName} on {author.platform === "x" ? "X" : "GitHub"} <span aria-hidden="true">→</span></Link></span>)}</span>
                   {item.kind !== "concept" ? <ThemeLikeButton compact initialCount={item.likeCount} slug={theme.slug} /> : <span className={styles.conceptLabel}>Concept</span>}
                 </div>
               </article>

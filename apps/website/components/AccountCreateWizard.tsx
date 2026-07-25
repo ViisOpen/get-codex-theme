@@ -99,13 +99,17 @@ Completion contract
 export function AccountCreateWizard({
   returnTo = "/create",
   startingDirection,
+  startingBrief,
+  startingRequestId,
 }: {
   returnTo?: string;
   startingDirection?: string;
+  startingBrief?: string;
+  startingRequestId?: string;
 }) {
   const session = usePublisherSession();
   const [step, setStep] = useState<1 | 2>(1);
-  const [brief, setBrief] = useState(startingDirection ? `Create an original Codex theme inspired by ${startingDirection}.` : "");
+  const [brief, setBrief] = useState(startingBrief ?? (startingDirection ? `Create an original Codex theme inspired by ${startingDirection}.` : ""));
   const [hasReferenceImage, setHasReferenceImage] = useState(false);
   const [includesExternalAsset, setIncludesExternalAsset] = useState(false);
   const [externalAsset, setExternalAsset] = useState<ExternalAssetInput>({ source: "", rightsHolder: "", permission: "" });
@@ -200,7 +204,7 @@ export function AccountCreateWizard({
           {copied ? <p className="form-success"><CheckCircle size={17} weight="fill" />Prompt copied. Paste it into Codex{hasReferenceImage ? " with your reference image attached" : ""}. Codex will report READY_TO_PUBLISH only after the available checks pass.</p> : null}
         </div>
         {error ? <p className="validation-report validation-report--error" role="alert">{error}</p> : null}
-        <div className="account-ready-next"><div><strong>Continue after Codex reports READY_TO_PUBLISH</strong><p>Publish independently validates the exact directory, creates a private public-page draft, and waits for your confirmation before the same Codex session releases it.</p></div><Link className="button button--dark" href="/publish">Open Publish <ArrowRight size={16} /></Link></div>
+        <div className="account-ready-next"><div><strong>Continue after Codex reports READY_TO_PUBLISH</strong><p>Publish independently validates the exact directory, creates a private public-page draft, and waits for your confirmation before the same Codex session releases it.</p></div><Link className="button button--dark" href={startingRequestId ? `/publish?request=${encodeURIComponent(startingRequestId)}` : "/publish"}>Open Publish <ArrowRight size={16} /></Link></div>
       </div> : null}
     </section>
 

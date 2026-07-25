@@ -13,12 +13,21 @@ export function SiteFooter() {
           <strong>Product</strong>
           <Link href="/themes">Themes</Link>
           <Link href="/themes/concepts">Theme concepts</Link>
+          <Link href="/collections">Collections</Link>
           <Link href="/codex-theme-styles">Theme styles</Link>
           <Link href="/create">Create</Link>
           <Link href="/publish">Publish a theme</Link>
         </div>
         <div>
+          <strong>Community</strong>
+          <Link href="/community">Community home</Link>
+          <Link href="/creators">Creators</Link>
+          <Link href="/requests">Theme requests</Link>
+          <Link href="/about">About</Link>
+        </div>
+        <div>
           <strong>Resources</strong>
+          <Link href="/docs">Documentation</Link>
           <Link href="/codex-theme-use-cases">Use cases</Link>
           <Link href="/codex-theme-platforms">Platforms</Link>
           <Link href="/guides">Guides</Link>
@@ -30,6 +39,9 @@ export function SiteFooter() {
           <strong>Legal</strong>
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>
+          <Link href="/legal/content-policy">Content policy</Link>
+          <Link href="/legal/takedown">Takedown</Link>
+          <Link href="/report">Report</Link>
         </div>
       </div>
       <p className="footer-legal">

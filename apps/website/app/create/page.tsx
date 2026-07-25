@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CreateThemeWorkflow } from "@/components/CreateThemeWorkflow";
 import { JsonLd, SeoPageShell, primaryButtonClass, secondaryButtonClass, sectionClass } from "@/components/SeoPageShell";
+import { getPublicThemeRequest } from "@/app/api/_lib/theme-requests";
 import { getConceptTheme } from "@/lib/concept-themes";
 import { absoluteUrl } from "@/lib/site";
 
@@ -11,9 +12,12 @@ export const metadata: Metadata = {
   alternates: { canonical: absoluteUrl("/create") },
 };
 
-export default async function CreateThemePage({ searchParams }: { searchParams: Promise<{ direction?: string }> }) {
-  const { direction } = await searchParams;
+export default async function CreateThemePage({ searchParams }: { searchParams: Promise<{ direction?: string; request?: string }> }) {
+  const { direction, request } = await searchParams;
   const concept = direction ? getConceptTheme(direction) : undefined;
+  let themeRequest = null;
+  try { themeRequest = request ? await getPublicThemeRequest(request) : null; }
+  catch { /* Requests remain optional until the local migration is applied. */ }
   const schema = {
     "@context": "https://schema.org",
     "@type": "HowTo",
@@ -35,7 +39,8 @@ export default async function CreateThemePage({ searchParams }: { searchParams: 
     >
       <JsonLd data={schema} />
       {concept ? <section className="border-b border-white/10 bg-[#0d0e11]"><div className={sectionClass}><div className="rounded-3xl border border-[#8e7cff]/30 bg-[#8e7cff]/10 p-7"><p className="text-xs uppercase tracking-[0.2em] text-[#b8adff]">Starting direction loaded</p><h2 className="mt-4 [font-family:var(--font-heading)] text-5xl">{concept.name}</h2><p className="mt-4 max-w-3xl leading-7 text-white/62">{concept.artDirection} {concept.workspaceFit}</p></div></div></section> : null}
-      <CreateThemeWorkflow className={sectionClass} startingDirection={concept?.name} />
+      {themeRequest ? <section className="border-b border-white/10 bg-[#0d0e11]"><div className={sectionClass}><div className="rounded-3xl border border-[#8e7cff]/30 bg-[#8e7cff]/10 p-7"><p className="text-xs uppercase tracking-[0.2em] text-[#b8adff]">Community request loaded</p><h2 className="mt-4 [font-family:var(--font-heading)] text-5xl">{themeRequest.title}</h2><p className="mt-4 max-w-3xl leading-7 text-white/62">{themeRequest.brief}</p></div></div></section> : null}
+      <CreateThemeWorkflow className={sectionClass} startingBrief={themeRequest?.brief} startingDirection={concept?.name} startingRequestId={themeRequest?.id} />
       <section className={sectionClass}>
         <div className="mb-12 max-w-3xl"><p className="text-xs uppercase tracking-[0.2em] text-[#a99cff]">What happens automatically</p><h2 className="mt-4 [font-family:var(--font-heading)] text-5xl sm:text-6xl">AI does the implementation work.</h2></div>
         <div className="grid gap-5 md:grid-cols-3">

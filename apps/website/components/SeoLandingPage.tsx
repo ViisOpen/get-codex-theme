@@ -201,6 +201,9 @@ export function SeoLandingPage({ page }: { page: SeoLanding }) {
           ))}
         </div>
         <div className="mt-14"><ClusterLinks current={page.cluster} /></div>
+        <div className="mt-6">
+          <Link className={secondaryButtonClass} href="/guides/codex-appearance-settings">Read the Codex Appearance guide</Link>
+        </div>
       </section>
     </SeoPageShell>
   );
@@ -307,6 +310,7 @@ export function SeoHubPage({ clusterKey }: { clusterKey: SeoClusterKey }) {
         <div className="mt-6 flex flex-wrap gap-3">
           <Link className={primaryButtonClass} href="/create">Open the creator guide ↗</Link>
           <Link className={secondaryButtonClass} href="/guides">Read setup guides</Link>
+          {clusterKey === "platforms" ? <Link className={secondaryButtonClass} href="/guides/codex-appearance-settings">Codex Appearance guide</Link> : null}
           <Link className={secondaryButtonClass} href="/themes">Browse the theme gallery</Link>
         </div>
       </section>

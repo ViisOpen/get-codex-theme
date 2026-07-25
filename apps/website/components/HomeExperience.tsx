@@ -57,6 +57,7 @@ export function HomeExperience({ themes, concepts }: { themes: GalleryTheme[]; c
           {['Local-first','Reversible','macOS + Windows','Open-source installer'].map((item) => (
             <span key={item}>{item}</span>
           ))}
+          <Link href="/guides/codex-appearance-settings">Codex Appearance guide →</Link>
         </motion.div>
       </section>
 

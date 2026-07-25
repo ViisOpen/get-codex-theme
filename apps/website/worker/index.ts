@@ -4,6 +4,23 @@ import handler from "vinext/server/app-router-entry";
 const worker = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+    const isProductionHost = url.hostname === "getcodextheme.com";
+    const isLegacyAppearancePage = /^\/codex-theme-platforms\/appearance-settings\/?$/.test(url.pathname);
+
+    if ((isProductionHost && url.protocol === "http:") || isLegacyAppearancePage) {
+      if (isProductionHost) url.protocol = "https:";
+      if (isLegacyAppearancePage) url.pathname = "/guides/codex-appearance-settings";
+      const headers = new Headers({
+        "Cache-Control": "public, max-age=3600",
+        Location: url.toString(),
+        "X-Content-Type-Options": "nosniff",
+      });
+      if (request.url.startsWith("https:")) {
+        headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
+      }
+      return new Response(null, { status: 308, headers });
+    }
+
     const response = await handler.fetch(request, env, ctx);
 
     const headers = new Headers(response.headers);

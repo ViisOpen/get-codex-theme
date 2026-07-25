@@ -7,6 +7,11 @@ import JSZip from "jszip";
 import { validatePublishingManifest, validateThemeSubmissionArchive } from "../app/api/_lib/submission-validator.ts";
 import { COMPONENT_GROUPS, validateSubmissionComponentTokens } from "../app/api/_lib/component-contract.ts";
 import { publishingDraftDigest } from "../app/api/_lib/publishing-draft.ts";
+import {
+  AUTO_PUBLISH_LICENSES,
+  publicationFailureDetails,
+  publicationRepairContext,
+} from "../app/api/_lib/publication-errors.ts";
 
 async function releaseArchive() {
   const files = [
@@ -82,6 +87,27 @@ test("computes component coverage and rejects executable styling fields", () => 
   assert.deepEqual(valid.errors, []);
   assert.equal(valid.coverage.effectiveScore, 35);
   assert.deepEqual(COMPONENT_GROUPS.length, 7);
+});
+
+test("publication failures retain actionable server errors for the page and repair prompt", () => {
+  const failure = publicationFailureDetails({
+    code: "unsupported_publication_license",
+    message: "License CC-BY-4.0 (original material only) is not supported for automatic Registry publication.",
+  });
+  assert.equal(failure.code, "unsupported_publication_license");
+  assert.deepEqual(failure.errors, [
+    "License CC-BY-4.0 (original material only) is not supported for automatic Registry publication.",
+  ]);
+  assert.ok(failure.guidance.some((item) => item.includes("CC-BY-4.0")));
+  assert.ok(failure.guidance.some((item) => item.includes("LICENSE-ASSETS.txt")));
+  assert.deepEqual(AUTO_PUBLISH_LICENSES, ["MIT", "Apache-2.0", "CC0-1.0", "CC-BY-4.0"]);
+
+  const legacyFailure = publicationRepairContext("{}", JSON.stringify({
+    license: "CC-BY-4.0 (original material only)",
+  }));
+  assert.equal(legacyFailure?.code, "unsupported_publication_license");
+  assert.ok(legacyFailure?.errors.some((item) => item.includes("not supported")));
+  assert.ok(legacyFailure?.guidance.some((item) => item.includes("exactly one supported identifier")));
 });
 
 test("create is shared and publishing uses one public identity with direct X profile links", async () => {
@@ -227,8 +253,10 @@ test("agent publishing keeps capabilities hashed and performs bounded quarantine
   assert.match(finalize, /author: expectedAuthor/);
   assert.match(finalize, /authorProfilesJson/);
   assert.match(finalize, /claimThemeNamespace/);
-  assert.match(finalize, /AUTO_PUBLISH_LICENSES/);
+  assert.match(finalize, /isAutoPublishLicense/);
   assert.match(finalize, /unsupported_publication_license/);
+  assert.match(finalize, /publicationFailureDetails/);
+  assert.match(finalize, /validationJson: JSON\.stringify\(failure\)/);
   assert.match(finalize, /duplicate_release/);
   assert.match(finalize, /publish_rate_limited/);
   assert.match(finalize, /status: "published"/);
@@ -239,6 +267,7 @@ test("agent publishing keeps capabilities hashed and performs bounded quarantine
   assert.match(sessionRoute, /archivePublishSession/);
   assert.match(resumeRoute, /requireTrustedBrowserMutation/);
   assert.match(resumeRoute, /buildCodexBuildPrompt/);
+  assert.match(resumeRoute, /repairContext/);
   assert.match(resumeRoute, /mode.*edit/);
   assert.match(continueRoute, /authenticateBuildCapability\(request, id, \{ allowConsumed: true \}\)/);
   assert.match(continueRoute, /publishTokenEnvelope/);
@@ -247,6 +276,9 @@ test("agent publishing keeps capabilities hashed and performs bounded quarantine
   assert.match(sessions, /discardedDraftKeys/);
   assert.match(portal, /Create replacement Session Prompt/);
   assert.match(portal, /Edit with Codex/);
+  assert.match(portal, /Fix with Codex/);
+  assert.match(portal, /Why publication failed/);
+  assert.match(portal, /How Codex will repair it/);
   assert.match(portal, /Remove activity/);
   assert.match(portal, /Continue/);
   assert.match(portal, /window\.confirm/);
@@ -263,6 +295,9 @@ test("generated Codex prompt forbids secret discovery, embedded instructions, an
   assert.match(sessions, /Do not pause to ask me to provide or confirm public listing copy/);
   assert.match(sessions, /selected public contribution/);
   assert.match(sessions, /Set manifest\.author exactly/);
+  assert.match(sessions, /Previous authoritative server failure/);
+  assert.match(sessions, /Required repair/);
+  assert.match(sessions, /manifest\.license to exactly one of/);
   assert.match(sessions, /publish-session <THEME_DIRECTORY>/);
   assert.match(sessions, /same command receives a proof-of-possession-protected publish capability/);
   assert.match(sessions, /Do not ask me for a second prompt or code/);

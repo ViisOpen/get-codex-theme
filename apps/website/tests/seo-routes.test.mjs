@@ -59,12 +59,22 @@ const indexableRoutes = [
   ["/themes/concepts", /Codex Theme Concepts/i, /href="\/themes\/concepts\/pocket-robot-cat"/i],
   ["/themes/concepts/pocket-robot-cat", /Pocket Robot Cat/i, /href="\/themes\/concepts\/capybara-cafe"/i],
   ["/guides/codex-background-image", /Codex Background Images/i, /href="\/themes"/i],
+  ["/guides/codex-appearance-settings", /Codex Appearance Settings: Themes, Colors, Fonts &amp; Sharing/i, /learn\.chatgpt\.com\/docs\/reference\/settings/i],
   ["/brand-themes", /Branded Codex Themes/i, /href="\/create"/i],
   ["/open-source", /Open Source Codex Theme Tools/i, /github\.com\/ViisOpen\/get-codex-theme/i],
   ["/codex-theme-styles", /Codex theme styles/i, /href="\/codex-theme-styles\/glass"/i],
   ["/codex-theme-styles/glass", /glass Codex theme/i, /href="\/codex-theme-use-cases\/streamers"/i],
   ["/codex-theme-use-cases/developers", /Codex themes for developers/i, /href="\/codex-theme-platforms\/low-distraction"/i],
   ["/codex-theme-platforms/macos", /Codex theme on macOS/i, /href="\/themes\/obsidian-orbit"/i],
+  ["/docs", /Documentation/i, /href="\/docs\/security"/i],
+  ["/docs/security", /Security model/i, /href="\/docs"/i],
+  ["/about", /About/i, /href="\/legal\/content-policy"/i],
+  ["/community", /Community/i, /href="\/creators"/i],
+  ["/creators", /Theme Creators/i, /href="\/creators\/github\/viisopen"/i],
+  ["/collections", /Theme Collections/i, /href="\/collections\/dark-workspaces"/i],
+  ["/requests", /Theme Requests/i, /href="\/community"/i],
+  ["/legal/content-policy", /Content Policy/i, /href="\/report"/i],
+  ["/legal/takedown", /Takedown Process/i, /href="\/report"/i],
 ];
 
 for (const [path, titlePattern, internalLinkPattern] of indexableRoutes) {
@@ -90,6 +100,7 @@ test("sitemap contains every theme, concept, and guide detail route", async () =
   assert.match(xml, /https:\/\/getcodextheme\.com\/themes\/rose-quartz/);
   assert.match(xml, /https:\/\/getcodextheme\.com\/guides\/codex-themes/);
   assert.match(xml, /https:\/\/getcodextheme\.com\/guides\/codex-appearance-settings/);
+  assert.doesNotMatch(xml, /https:\/\/getcodextheme\.com\/codex-theme-platforms\/appearance-settings/);
   assert.match(xml, /https:\/\/getcodextheme\.com\/brand-themes/);
   assert.match(xml, /https:\/\/getcodextheme\.com\/themes\/free/);
   assert.match(xml, /https:\/\/getcodextheme\.com\/themes\/concepts\/pocket-robot-cat/);
@@ -99,6 +110,30 @@ test("sitemap contains every theme, concept, and guide detail route", async () =
   assert.match(xml, /https:\/\/getcodextheme\.com\/codex-theme-styles\/glass/);
   assert.match(xml, /https:\/\/getcodextheme\.com\/codex-theme-use-cases\/developers/);
   assert.match(xml, /https:\/\/getcodextheme\.com\/codex-theme-platforms\/macos/);
+  assert.match(xml, /https:\/\/getcodextheme\.com\/docs\/security/);
+  assert.match(xml, /https:\/\/getcodextheme\.com\/community/);
+  assert.match(xml, /https:\/\/getcodextheme\.com\/creators\/github\/viisopen/);
+  assert.match(xml, /https:\/\/getcodextheme\.com\/collections\/dark-workspaces/);
+  assert.match(xml, /https:\/\/getcodextheme\.com\/requests/);
+  assert.match(xml, /https:\/\/getcodextheme\.com\/legal\/content-policy/);
+  assert.match(xml, /https:\/\/getcodextheme\.com\/legal\/takedown/);
+});
+
+test("site entity schema and open-source reference map connect the canonical sources", async () => {
+  const [homeResponse, openSourceResponse] = await Promise.all([
+    request("/"),
+    request("/open-source"),
+  ]);
+  assert.equal(homeResponse.status, 200);
+  assert.equal(openSourceResponse.status, 200);
+
+  const home = await homeResponse.text();
+  const openSource = await openSourceResponse.text();
+  assert.match(home, /https:\/\/github\.com\/ViisOpen\/get-codex-theme/);
+  assert.match(home, /https:\/\/www\.npmjs\.com\/package\/get-codex-theme/);
+  assert.match(openSource, /href="https:\/\/getcodextheme\.com\/guides\/codex-appearance-settings"/);
+  assert.match(openSource, /learn\.chatgpt\.com\/docs\/cli-customization/);
+  assert.match(openSource, /Seventeen free themes/);
 });
 
 test("concept theme pages are unique, transparent about status, crawlable, and linked in the sitemap", async () => {
@@ -157,7 +192,7 @@ test("programmatic SEO pages are unique, crawlable, and fully represented in the
     .map((match) => match[1])
     .filter((path) => /^\/codex-theme-(styles|use-cases|platforms)(?:\/|$)/.test(path));
 
-  assert.equal(paths.length, 30);
+  assert.equal(paths.length, 29);
   assert.equal(new Set(paths).size, paths.length);
 
   const titles = new Set();
@@ -186,6 +221,18 @@ test("programmatic SEO pages are unique, crawlable, and fully represented in the
       descriptions.add(description);
     }
   }
+});
+
+test("legacy Appearance URL permanently redirects to the canonical guide", async () => {
+  const response = await fetch(`${baseUrl}/codex-theme-platforms/appearance-settings?source=legacy`, {
+    headers: { accept: "text/html" },
+    redirect: "manual",
+  });
+  assert.equal(response.status, 308);
+  assert.equal(
+    response.headers.get("location"),
+    `${baseUrl}/guides/codex-appearance-settings?source=legacy`,
+  );
 });
 
 test("robots allows public content and blocks private application routes", async () => {

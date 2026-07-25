@@ -1,8 +1,11 @@
 import type { MetadataRoute } from "next";
 import { conceptThemes } from "@/lib/concept-themes";
 import { guides } from "@/lib/guides";
+import { productDocs } from "@/lib/docs";
+import { listCreatorSummaries } from "@/lib/community";
 import { seoClusterOrder, seoClusters, seoLandingPath, seoPages } from "@/lib/seo-pages";
 import { absoluteUrl } from "@/lib/site";
+import { themeCollections } from "@/lib/theme-collections";
 import { safeListGalleryThemes } from "@/lib/theme-gallery.server";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -18,6 +21,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: absoluteUrl("/brand-themes"), lastModified, changeFrequency: "monthly", priority: 0.85 },
     { url: absoluteUrl("/publish"), lastModified, changeFrequency: "weekly", priority: 0.9 },
     { url: absoluteUrl("/guides"), lastModified, changeFrequency: "weekly", priority: 0.8 },
+    { url: absoluteUrl("/docs"), lastModified, changeFrequency: "weekly", priority: 0.88 },
+    { url: absoluteUrl("/community"), lastModified, changeFrequency: "daily", priority: 0.9 },
+    { url: absoluteUrl("/creators"), lastModified, changeFrequency: "daily", priority: 0.82 },
+    { url: absoluteUrl("/collections"), lastModified, changeFrequency: "weekly", priority: 0.82 },
+    { url: absoluteUrl("/requests"), lastModified, changeFrequency: "daily", priority: 0.78 },
+    { url: absoluteUrl("/about"), lastModified, changeFrequency: "yearly", priority: 0.55 },
+    { url: absoluteUrl("/legal/content-policy"), lastModified, changeFrequency: "yearly", priority: 0.35 },
+    { url: absoluteUrl("/legal/takedown"), lastModified, changeFrequency: "yearly", priority: 0.35 },
     { url: absoluteUrl("/open-source"), lastModified, changeFrequency: "monthly", priority: 0.7 },
     { url: absoluteUrl("/contact"), lastModified, changeFrequency: "yearly", priority: 0.4 },
     { url: absoluteUrl("/privacy"), lastModified, changeFrequency: "yearly", priority: 0.2 },
@@ -34,9 +45,30 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const guidePages: MetadataRoute.Sitemap = guides.map((guide) => ({
     url: absoluteUrl(`/guides/${guide.slug}`),
-    lastModified,
+    lastModified: guide.updatedAt ? new Date(`${guide.updatedAt}T00:00:00.000Z`) : lastModified,
     changeFrequency: "monthly",
     priority: guide.slug === "codex-themes" ? 0.82 : 0.72,
+  }));
+
+  const docPages: MetadataRoute.Sitemap = productDocs.map((doc) => ({
+    url: absoluteUrl(`/docs/${doc.slug}`),
+    lastModified,
+    changeFrequency: "monthly",
+    priority: 0.72,
+  }));
+
+  const collectionPages: MetadataRoute.Sitemap = themeCollections.map((collection) => ({
+    url: absoluteUrl(`/collections/${collection.slug}`),
+    lastModified,
+    changeFrequency: "weekly",
+    priority: 0.7,
+  }));
+
+  const creatorPages: MetadataRoute.Sitemap = (await listCreatorSummaries("new")).map((creator) => ({
+    url: absoluteUrl(creator.href),
+    lastModified: creator.latestPublishedAt ? new Date(creator.latestPublishedAt) : lastModified,
+    changeFrequency: "weekly",
+    priority: creator.firstParty ? 0.55 : 0.72,
   }));
 
   const conceptPages: MetadataRoute.Sitemap = conceptThemes.map((theme) => ({
@@ -60,5 +92,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.68,
   }));
 
-  return [...staticPages, ...themePages, ...conceptPages, ...guidePages, ...seoHubPages, ...seoLandingPages];
+  return [...staticPages, ...themePages, ...conceptPages, ...guidePages, ...docPages, ...collectionPages, ...creatorPages, ...seoHubPages, ...seoLandingPages];
 }

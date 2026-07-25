@@ -13,6 +13,7 @@ import {
   sectionClass,
 } from "@/components/SeoPageShell";
 import { CLI_AGENT_COMMAND, CLI_COMMAND } from "@/lib/distribution";
+import { creatorPath } from "@/lib/creator-identities";
 import { absoluteUrl } from "@/lib/site";
 import { getRelatedThemes, themes } from "@/lib/themes";
 import { installCommand } from "@/lib/theme-gallery";
@@ -168,12 +169,12 @@ export default async function ThemeDetailPage({ params }: ThemePageProps) {
               <div className="flex items-center justify-between py-4"><dt className="text-white/62">Release</dt><dd>{theme.source === "community" ? "Community · validated" : "First-party · validated"}</dd></div>
               <div className="flex items-center justify-between py-4"><dt className="text-white/62">Coverage</dt><dd>{theme.coverage.profile === "complete" ? "Complete · 100%" : `Focused · ${theme.coverage.effectiveScore}%`}</dd></div>
               <div className="flex items-center justify-between py-4"><dt className="text-white/62">Version</dt><dd>{theme.version}</dd></div>
-              <div className="flex items-start justify-between gap-5 py-4"><dt className="text-white/62">{theme.authors.length > 1 ? "Authors" : "Author"}</dt><dd className="flex flex-col items-end gap-1 text-right">{theme.authors.map((author) => <a className="text-[#b8adff]" href={author.url} key={author.platform} rel="noreferrer" target="_blank">{author.displayName} on {author.platform === "x" ? "X" : "GitHub"} ↗</a>)}</dd></div>
+              <div className="flex items-start justify-between gap-5 py-4"><dt className="text-white/62">{theme.authors.length > 1 ? "Authors" : "Author"}</dt><dd className="flex flex-col items-end gap-1 text-right">{theme.authors.map((author) => <Link className="text-[#b8adff]" href={creatorPath(author.platform, author.username)} key={author.platform}>{author.displayName} on {author.platform === "x" ? "X" : "GitHub"} →</Link>)}</dd></div>
               <div className="flex items-center justify-between py-4"><dt className="text-white/62">Category</dt><dd className="capitalize">{theme.category}</dd></div>
               <div className="flex items-center justify-between py-4"><dt className="text-white/62">Accent</dt><dd className="flex items-center gap-2"><span className="h-3 w-3 rounded-full" style={{ backgroundColor: theme.accent }} />{theme.accent}</dd></div>
               <div className="flex items-center justify-between py-4"><dt className="text-white/62">License</dt><dd>{theme.license}</dd></div>
             </dl>
-            {theme.source === "community" ? <p className="mt-6 rounded-2xl border border-[#a99cff]/20 bg-[#a99cff]/[0.07] px-4 py-3 text-sm leading-6 text-white/60">Thanks {theme.authors.map((author, index) => <span key={author.platform}>{index ? " and " : ""}<a className="text-[#b8adff]" href={author.url} rel="noreferrer" target="_blank">{author.displayName}</a></span>)} for contributing this theme to the community.</p> : null}
+            {theme.source === "community" ? <p className="mt-6 rounded-2xl border border-[#a99cff]/20 bg-[#a99cff]/[0.07] px-4 py-3 text-sm leading-6 text-white/60">Thanks {theme.authors.map((author, index) => <span key={author.platform}>{index ? " and " : ""}<Link className="text-[#b8adff]" href={creatorPath(author.platform, author.username)}>{author.displayName}</Link></span>)} for contributing this theme to the community.</p> : null}
             <div className="mt-7 flex flex-wrap gap-2">
               {theme.tags.map((tag) => <span className="rounded-full border border-white/10 px-3 py-1 text-xs text-white/55" key={tag}>{tag}</span>)}
             </div>

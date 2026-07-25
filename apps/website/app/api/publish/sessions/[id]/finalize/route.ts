@@ -16,8 +16,12 @@ import {
 } from "../../../../_lib/publish-sessions";
 import { createSubmission, findSubmissionByArchiveSha256, findSubmissionByThemeVersion, replaceSubmission } from "../../../../_lib/submissions";
 import { getTheme } from "@/lib/themes";
-
-const AUTO_PUBLISH_LICENSES = new Set(["MIT", "Apache-2.0", "CC0-1.0", "CC-BY-4.0"]);
+import { fulfillThemeRequest } from "../../../../_lib/theme-requests";
+import {
+  isAutoPublishLicense,
+  publicationFailureDetails,
+  publicationValidationFailure,
+} from "../../../../_lib/publication-errors";
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   const stagedKeys: string[] = [];
@@ -73,12 +77,13 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       }
     }
     if (!validation.valid || !validation.manifest || !validation.archive || !validation.sha256 || errors.length) {
-      const result = { errors: [...new Set(errors)], warnings: validation.warnings, coverage: validation.coverage ?? {} };
+      const result = publicationValidationFailure([...new Set(errors)], validation.warnings, validation.coverage ?? {});
+      const decisionReason = result.errors[0] ?? "The server-side archive validation failed.";
       await recordValidationRun({ sessionId: id, phase: "server", valid: false, archiveSha256: session.expectedSha256, ...result });
       await updatePublishSession(id, {
         status: "failed",
         riskLevel: "blocked",
-        decisionReason: "The server-side archive validation failed.",
+        decisionReason,
         validationJson: JSON.stringify(result),
         publishTokenConsumedAt: new Date().toISOString(),
         completedAt: new Date().toISOString(),
@@ -91,7 +96,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
           ...session,
           status: "failed",
           riskLevel: "blocked",
-          decisionReason: "The server-side archive validation failed.",
+          decisionReason,
           validationJson: JSON.stringify(result),
           publishTokenConsumedAt: new Date().toISOString(),
           completedAt: new Date().toISOString(),
@@ -116,7 +121,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     if (recentCompleted >= 3) {
       throw new RequestError(429, "publish_rate_limited", "Too many releases were completed recently. Try again later.");
     }
-    if (!AUTO_PUBLISH_LICENSES.has(manifest.license)) {
+    if (!isAutoPublishLicense(manifest.license)) {
       throw new RequestError(422, "unsupported_publication_license", `License ${manifest.license} is not supported for automatic Registry publication.`);
     }
     await claimThemeNamespace(manifest.id, session.publisherId);
@@ -164,6 +169,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       authorPlatform: session.authorPlatform,
       authorUrl: session.authorUrl,
       authorProfilesJson: JSON.stringify(authorProfiles),
+      creatorIdentityId: session.creatorIdentityId,
       category: session.category,
       mode: manifest.mode,
       license: manifest.license,
@@ -204,6 +210,17 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       publishTokenConsumedAt: now,
       completedAt: now,
     });
+    if (session.themeRequestId && session.creatorIdentityId) {
+      await fulfillThemeRequest(session.themeRequestId, session.creatorIdentityId, manifest.id).catch((error) => {
+        console.error(JSON.stringify({
+          level: "warn",
+          message: "Published theme could not update its claimed request",
+          sessionId: id,
+          themeRequestId: session.themeRequestId,
+          error: error instanceof Error ? error.message : String(error),
+        }));
+      });
+    }
     stagedKeys.length = 0;
     await themeAssets().delete(quarantineKey).catch(() => undefined);
     if (draftKeys.length) await themeAssets().delete(draftKeys).catch(() => undefined);
@@ -226,10 +243,22 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     if (stagedKeys.length) await themeAssets().delete(stagedKeys).catch(() => undefined);
     if (validationStarted && sessionId && !(error instanceof RequestError && error.code === "server_validation_failed")) {
       const now = new Date().toISOString();
+      const failure = publicationFailureDetails(error instanceof RequestError
+        ? { code: error.code, message: error.message }
+        : null);
+      await recordValidationRun({
+        sessionId,
+        phase: "server",
+        valid: false,
+        errors: failure.errors,
+        warnings: failure.warnings,
+        coverage: failure.coverage,
+      }).catch(() => undefined);
       await updatePublishSession(sessionId, {
         status: "failed",
         riskLevel: "blocked",
-        decisionReason: "The server could not safely complete publication.",
+        decisionReason: failure.errors[0] ?? "The server could not safely complete publication.",
+        validationJson: JSON.stringify(failure),
         publishTokenConsumedAt: now,
         completedAt: now,
       }).catch(() => undefined);

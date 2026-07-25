@@ -60,6 +60,9 @@ interface GetCodexThemeEnv {
   NEON_AUTH_BASE_URL?: string;
   NEON_AUTH_COOKIE_SECRET?: string;
   LIKE_HASH_SECRET?: string;
+  COMMUNITY_HASH_SECRET?: string;
+  DOWNLOAD_HASH_SECRET?: string;
+  COMMUNITY_WRITES_ENABLED?: string;
 }
 
 declare module "cloudflare:workers" {

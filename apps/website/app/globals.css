@@ -1880,6 +1880,17 @@ em { font-weight: 400; }
 .publish-decision { background: #eeebe4; border-radius: 10px; color: #5e5a53; display: flex; flex-direction: column; font-size: 11px; gap: 4px; line-height: 1.45; margin: 0; padding: 11px; }
 .publish-session-panel .validation-report { margin: 0; }
 .publish-session-panel .validation-report .text-button { color: inherit; margin-top: 8px; }
+.account-theme-id { background: #f5f2ec; border: 1px solid #d6d0c7; border-radius: 12px; display: grid; gap: 5px; padding: 13px 15px; }
+.account-theme-id span, .draft-name-editor label, .draft-name-editor > span { color: #6d685f; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.account-theme-id code { color: #171717; font-size: 15px; }
+.account-theme-id small { color: #777168; line-height: 1.5; }
+.draft-name-editor { align-items: end; background: #f7f4ee; border: 1px solid #d7d0c5; border-radius: 16px; display: grid; gap: 12px; grid-template-columns: minmax(220px, 1fr) minmax(190px, .75fr) auto; padding: 16px; }
+.draft-name-editor > div { grid-column: 1 / -1; }
+.draft-name-editor > div p { color: #706a61; font-size: 13px; margin-top: 4px; }
+.draft-name-editor label { display: grid; gap: 6px; }
+.draft-name-editor input { background: #fff; border: 1px solid #c9c2b7; border-radius: 10px; color: #171717; font: inherit; padding: 10px 12px; text-transform: none; }
+.draft-name-editor > span { display: grid; gap: 7px; }
+.draft-name-editor > span code { color: #171717; font-size: 13px; text-transform: none; }
 .capability-panel { display: grid; gap: 14px; }
 .draft-confirmation { border-top: 1px solid var(--line); display: grid; gap: 16px; padding-top: 20px; }
 .publisher-step--confirmation { margin-bottom: 3px; }
@@ -2154,6 +2165,7 @@ em { font-weight: 400; }
   .social-profile-manager { margin-left: 0; }
   .social-profile-actions { grid-template-columns: 1fr; }
   .publish-form, .publish-session-panel, .form-success, .validation-report, .coverage-report { margin-left: 0; }
+  .draft-name-editor { grid-template-columns: 1fr; }
   .publish-meta-grid { grid-template-columns: 1fr; }
   .publish-author-url { grid-column: 1; }
   .zip-drop { align-items: flex-start; }

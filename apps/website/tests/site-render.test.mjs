@@ -77,7 +77,7 @@ for (const [path, pattern] of [
   ["/legal/content-policy", /Content policy/i],
   ["/legal/takedown", /Takedown process/i],
   ["/create", /Create a Codex theme/],
-  ["/account", /Describe it once/i],
+  ["/account", /Name it once/i],
   ["/create?direction=pocket-robot-cat", /starting direction loaded/i],
   ["/brand-themes", /brand/i],
   ["/brand-lab", /brand workspace collection/i],

@@ -9,6 +9,7 @@ import { publicPackSafetyStatement, publicPreviewStatement, THEME_DETAIL_COPY } 
 import { AuthModalTrigger } from "./AuthModal";
 import { usePublisherSession } from "./usePublisherSession";
 import { installCommand } from "@/lib/theme-gallery";
+import { themeIdFromName } from "@/lib/theme-identity";
 
 type Submission = {
   id: string; themeId: string; version: string; name: string;
@@ -215,9 +216,9 @@ export function PublisherPortal({ themeRequestId }: { themeRequestId?: string })
     setMessage("");
   }
 
-  async function resumeActivity(mode: "resume" | "edit" = "resume") {
+  async function resumeActivity(mode: "resume" | "edit" = "resume", requestedName?: string) {
     if (!active) return;
-    if (mode === "edit") {
+    if (mode === "edit" && !requestedName) {
       const confirmed = window.confirm(
         active.status === "published"
           ? "Edit this published theme with Codex? A new publishing activity will be created. The published version will remain unchanged, and the edited theme must use a new version number."
@@ -230,7 +231,11 @@ export function PublisherPortal({ themeRequestId }: { themeRequestId?: string })
     setResuming(true); setErrors([]); setMessage("");
     try {
       const suffix = mode === "edit" ? "?mode=edit" : "";
-      const response = await fetch(`/api/publish/sessions/${active.id}/resume${suffix}`, { method: "POST" });
+      const response = await fetch(`/api/publish/sessions/${active.id}/resume${suffix}`, {
+        method: "POST",
+        headers: requestedName ? { "Content-Type": "application/json" } : undefined,
+        body: requestedName ? JSON.stringify({ themeName: requestedName }) : undefined,
+      });
       const payload = await response.json() as { session?: PublishSession; capabilityCode?: string; prompt?: string; error?: { message?: string } };
       if (!response.ok || !payload.session) throw new Error(payload.error?.message ?? "Could not resume this publishing activity.");
       const resumed = payload.capabilityCode && payload.prompt
@@ -240,7 +245,9 @@ export function PublisherPortal({ themeRequestId }: { themeRequestId?: string })
       setPublishSessions((items) => mergeSession(items, payload.session as PublishSession));
       setShowCode(false); setNow(Date.now());
       setMessage(mode === "edit"
-        ? active.status === "failed"
+        ? requestedName
+          ? `A new Session Prompt is ready with the exact theme name “${requestedName.trim()}” and generated Registry id. Paste it into Codex to rebuild the draft.`
+          : active.status === "failed"
           ? "A Repair Prompt is ready with the previous server errors and required fixes. Paste it into Codex to repair and resubmit the local theme pack."
           : "A new Session Prompt is ready. Paste it into Codex to edit the local theme pack, regenerate previews, and validate the next draft."
         : payload.prompt ? "A replacement Session Prompt was created. The previous private code is no longer valid." : "Draft restored. Review it before creating a new publishing session.");
@@ -354,7 +361,7 @@ export function PublisherPortal({ themeRequestId }: { themeRequestId?: string })
       {active ? <div aria-label="Selected publishing activity" aria-live="polite" className="publish-session-panel" ref={activePanelRef} tabIndex={-1}>
         <div className="publish-session-heading"><div><span className={`status-pill status-pill--publish-${active.status}`}>{publishStatusCopy[active.status]}</span><strong>{active.themeId ? `${active.themeId}@${active.version}` : "One publishing session"}</strong></div><span className={secondsRemaining < 120 ? "session-expiry session-expiry--urgent" : "session-expiry"}>{terminalStatuses.has(active.status) ? "Session closed" : `${Math.floor(secondsRemaining / 60)}:${String(secondsRemaining % 60).padStart(2, "0")} remaining`}</span></div>
         {active.status === "build_created" && active.prompt && active.capabilityCode ? <CapabilityPanel active={active} displayedPrompt={displayedPrompt} showCode={showCode} setShowCode={setShowCode} copy={copy} label="Session" /> : null}
-        {active.draft && draftConfirmationStatuses.has(active.status) ? <DraftConfirmation session={active} confirming={confirming} onConfirm={confirmDraft} /> : null}
+        {active.draft && draftConfirmationStatuses.has(active.status) ? <DraftConfirmation key={`${active.id}:${active.draft.digest}`} session={active} confirming={confirming} editing={resuming} onConfirm={confirmDraft} onEditName={(name) => resumeActivity("edit", name)} /> : null}
         {active.status === "publish_token_issued" && active.prompt && active.capabilityCode ? <CapabilityPanel active={active} displayedPrompt={displayedPrompt} showCode={showCode} setShowCode={setShowCode} copy={copy} label="Publish" /> : null}
         {active.status === "publish_token_issued" && !active.prompt ? <p className="publish-decision"><strong>Codex is continuing</strong>The exact release is authorized. The waiting CLI received its encrypted final capability and will update this activity automatically.</p> : null}
         <div className="publish-session-actions">
@@ -393,15 +400,24 @@ function CapabilityPanel({ active, displayedPrompt, showCode, setShowCode, copy,
   return <div className="capability-panel"><label className="submission-code"><span>{label} code · shown only in this page load</span><div><input aria-label={`${label} code`} readOnly type={showCode ? "text" : "password"} value={active.capabilityCode} /><button aria-label={showCode ? `Hide ${label} code` : `Show ${label} code`} onClick={() => setShowCode((value) => !value)} type="button">{showCode ? <EyeSlash size={18} /> : <Eye size={18} />}</button></div></label><label className="publish-prompt"><span>{label} Prompt for Codex</span><textarea readOnly rows={14} value={displayedPrompt} /></label><div className="publish-session-actions"><button className="button button--dark" onClick={() => void copy(active.prompt as string, `${label} prompt copied. It contains a short-lived, scoped capability code.`)} type="button"><Copy size={16} /> Copy {label} Prompt</button></div></div>;
 }
 
-function DraftConfirmation({ session, confirming, onConfirm }: { session: ActivePublishSession; confirming: boolean; onConfirm: () => Promise<void> }) {
+function DraftConfirmation({ session, confirming, editing, onConfirm, onEditName }: { session: ActivePublishSession; confirming: boolean; editing: boolean; onConfirm: () => Promise<void>; onEditName: (name: string) => Promise<void> }) {
   const draft = session.draft as DraftPreview;
   const previewStatement = publicPreviewStatement(draft.previewMetadata);
+  const [editedName, setEditedName] = useState(draft.name);
+  const normalizedName = editedName.trim().replace(/\s+/g, " ");
+  const nameIsValid = normalizedName.length >= 2 && normalizedName.length <= 80 && normalizedName !== draft.name;
   return <div className="draft-confirmation">
     <div className="publisher-step publisher-step--confirmation"><span>02</span><div><h2>Confirm the exact public page.</h2><p>One confirmation authorizes only this draft digest. The Codex command already waiting on your computer will continue automatically.</p></div></div>
     <article className={`public-theme-preview public-theme-preview--${draft.mode}`}><span className="eyebrow">{draft.mode} Codex theme · Free</span><h3>{draft.name}<br /><em>Codex theme.</em></h3><p>{draft.description}</p><p className="contributor-thanks">Thanks {session.authors.map((author, index) => <span key={author.platform}>{index ? " and " : ""}<a href={author.url} rel="noreferrer" target="_blank">{author.displayName}</a></span>)} for contributing this theme.</p><div className="public-theme-tags">{draft.tags.map((tag) => <span key={tag}>{tag}</span>)}</div><div className="public-theme-copy"><span>{THEME_DETAIL_COPY.designStoryLabel}</span><h4>{draft.tagline}</h4><p>{draft.designStory}</p><p>{publicPackSafetyStatement("community")}</p></div></article>
     <section className="draft-layout-previews"><span className="eyebrow">{THEME_DETAIL_COPY.layoutPreviewsLabel}</span><h3>{THEME_DETAIL_COPY.layoutPreviewsTitle}</h3><p>{previewStatement}</p><div>{[["screenshotHome", "Home preview"], ["screenshotTask", "Active task preview"]].map(([key, label]) => <figure key={key}><img alt={`${draft.name} ${label}`} src={draft.previewUrls[key]} /><figcaption>{label} · {draft.previewMetadata.label}</figcaption></figure>)}</div></section>
     <section className="draft-site-copy"><article><strong>{THEME_DETAIL_COPY.includedLabel}</strong><p>{THEME_DETAIL_COPY.includedItems.join(" · ")}</p></article><article><strong>{THEME_DETAIL_COPY.compatibilityLabel}</strong><p>{THEME_DETAIL_COPY.compatibility}</p></article><article><strong>Release profile</strong><p>{session.category} · {draft.license}{session.authors.map((author) => <span key={author.platform}> · <a href={author.url} rel="noreferrer" target="_blank">{author.displayName} on {author.platform === "x" ? "X" : "GitHub"}</a></span>)}</p></article></section>
     <code className="draft-digest">Confirmed draft SHA-256: {draft.digest}</code>
+    <form className="draft-name-editor" onSubmit={(event) => { event.preventDefault(); if (nameIsValid) void onEditName(normalizedName); }}>
+      <div><strong>Need a different public name?</strong><p>Changing it creates a replacement private draft. The website generates and locks the matching Registry id before Codex rebuilds the previews.</p></div>
+      <label>Theme name<input maxLength={80} minLength={2} onChange={(event) => setEditedName(event.target.value)} value={editedName} /></label>
+      <span>Registry id <code>{themeIdFromName(normalizedName)}</code></span>
+      <button className="button" disabled={editing || !nameIsValid} type="submit">{editing ? <><SpinnerGap className="spin" size={16} /> Preparing…</> : <><Robot size={16} /> Return to edit name</>}</button>
+    </form>
     <div className="publish-confirmation">
       <p>By selecting <strong>Confirm &amp; Publish</strong>, you confirm that the copy and previews above accurately represent the theme, that you may redistribute every included asset, and that you accept <a href="/terms" rel="noreferrer" target="_blank">publishing terms {session.termsVersion}</a>.</p>
       <button className="button button--dark button--wide" disabled={confirming} onClick={() => void onConfirm()} type="button">{confirming ? <><SpinnerGap className="spin" size={18} /> Authorizing Codex…</> : <>Confirm &amp; Publish ↗</>}</button>

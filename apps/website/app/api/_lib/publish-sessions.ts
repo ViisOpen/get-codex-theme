@@ -534,17 +534,21 @@ export function buildCodexBuildPrompt(
   expiresAt: string,
   profiles: AuthorProfile[],
   repairContext: PublicationRepairContext | null = null,
+  requestedIdentity: { name: string; id: string } | null = null,
 ) {
   const sessionId = code.slice(5, code.indexOf("."));
   const authorName = authorDisplayName(profiles);
   const profileSummary = profiles.map((profile) => `${profile.platform === "x" ? "X" : "GitHub"} ${profile.displayName} (${profile.url})`).join(" and ");
   const repairSection = buildRepairPromptSection(repairContext);
+  const identityRevision = requestedIdentity ? `
+- The author explicitly requested this identity revision: set manifest.name exactly to ${JSON.stringify(requestedIdentity.name)} and manifest.id exactly to ${JSON.stringify(requestedIdentity.id)}. This one revision overrides the previous values for those two fields only.` : "";
   return `Validate and publish my Codex theme through one secure Get Codex Theme session.
 
 ${promptSecurityRules(origin)}
 
 Editorial rules (mandatory):
 - The publishing manifest must use schemaVersion 2 and contain a factual description plus distinct tagline, designStory, and tags.
+- Treat manifest.name, manifest.id, and manifest.version as locked release identity. Preserve them exactly unless the author-requested revision below or an authoritative server diagnostic explicitly names that field. Never embellish, suffix, or rewrite identity fields for style.${identityRevision}
 - The selected public contribution ${profiles.length === 1 ? "identity is" : "identities are"} ${profileSummary}. Set manifest.author exactly to "${authorName}" so the pack and public page use the saved contributor credit.
 - Do not replace, infer, or add a different author identity. A mismatch with the identity saved to this publishing session will be rejected by the server.
 - For automatic Registry publication, set manifest.license to exactly one of: ${AUTO_PUBLISH_LICENSES.join(", ")}. Put qualifiers, provenance, and asset-specific rights in LICENSE-ASSETS.txt instead.

@@ -270,7 +270,7 @@ export async function resumePublishSession(id: string, publisherId: string, opti
     }
     const code = `gctb_${id}.${createOpaqueToken(32)}`;
     const repairContext = session.status === "failed"
-      ? publicationRepairContext(session.validationJson, session.draftManifestJson)
+      ? await findPublishSessionRepairContext(session)
       : null;
     const discardedDraftKeys = draftAssetKeys(session.draftPreviewJson);
     const discardedArchiveKey = session.archiveKey?.startsWith("quarantine/") ? session.archiveKey : null;
@@ -297,8 +297,10 @@ export async function resumePublishSession(id: string, publisherId: string, opti
       archiveBytes: null,
       attemptCount: 0,
       riskLevel: null,
-      decisionReason: null,
-      validationJson: "{}",
+      decisionReason: repairContext ? session.decisionReason : null,
+      validationJson: repairContext
+        ? JSON.stringify({ ...repairContext, warnings: [], coverage: {} })
+        : "{}",
       completedAt: null,
     });
     const restored = await findPublishSession(id);
@@ -327,6 +329,7 @@ export async function resumePublishSession(id: string, publisherId: string, opti
 
   if (session.status === "build_created" || (session.status === "expired" && !hasDraft)) {
     const code = `gctb_${id}.${createOpaqueToken(32)}`;
+    const repairContext = await findPublishSessionRepairContext(session);
     await updatePublishSession(id, {
       status: "build_created",
       buildTokenHash: await sha256Hex(code),
@@ -337,12 +340,14 @@ export async function resumePublishSession(id: string, publisherId: string, opti
       publishTokenConsumedAt: null,
       agentPublicKeyJson: null,
       publishTokenEnvelope: null,
-      decisionReason: null,
+      ...(repairContext ? {
+        validationJson: JSON.stringify({ ...repairContext, warnings: [], coverage: {} }),
+      } : {}),
       completedAt: null,
     });
     const restored = await findPublishSession(id);
     if (!restored) throw new Error("The Session Prompt could not be restored.");
-    return { session: restored, code, discardedDraftKeys: [], discardedArchiveKey: null, repairContext: null };
+    return { session: restored, code, discardedDraftKeys: [], discardedArchiveKey: null, repairContext };
   }
 
   throw new RequestError(409, "publish_session_cannot_resume", `This activity cannot be resumed while it is ${session.status}.`);
@@ -368,6 +373,32 @@ export async function recordValidationRun(values: {
     warningsJson: JSON.stringify(values.warnings ?? []),
     coverageJson: JSON.stringify(values.coverage ?? {}),
   });
+}
+
+async function findPublishSessionRepairContext(session: PublishSession) {
+  const current = publicationRepairContext(session.validationJson, session.draftManifestJson);
+  if (current) return current;
+
+  const [latestFailure] = await getDb()
+    .select({
+      errorsJson: publishValidationRuns.errorsJson,
+      warningsJson: publishValidationRuns.warningsJson,
+      coverageJson: publishValidationRuns.coverageJson,
+    })
+    .from(publishValidationRuns)
+    .where(and(
+      eq(publishValidationRuns.sessionId, session.id),
+      eq(publishValidationRuns.valid, 0),
+    ))
+    .orderBy(desc(publishValidationRuns.createdAt))
+    .limit(1);
+  if (!latestFailure) return null;
+
+  return publicationRepairContext(JSON.stringify({
+    errors: safeJson(latestFailure.errorsJson, []),
+    warnings: safeJson(latestFailure.warningsJson, []),
+    coverage: safeJson(latestFailure.coverageJson, {}),
+  }), session.draftManifestJson);
 }
 
 export async function findThemeOwner(themeId: string) {

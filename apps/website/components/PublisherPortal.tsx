@@ -3,7 +3,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { ArrowRight, CheckCircle, Clock, Copy, Eye, EyeSlash, GithubLogo, Robot, ShieldCheck, SignOut, SpinnerGap, Trash, WarningCircle, XLogo } from "@phosphor-icons/react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getAuthClient } from "@/lib/auth/client";
 import { publicPackSafetyStatement, publicPreviewStatement, THEME_DETAIL_COPY } from "@/lib/theme-detail-copy";
 import { AuthModalTrigger } from "./AuthModal";
@@ -57,6 +57,7 @@ export function PublisherPortal({ themeRequestId }: { themeRequestId?: string })
   const [socialProfiles, setSocialProfiles] = useState<SocialProfile[]>([]);
   const [selectedAuthorPlatform, setSelectedAuthorPlatform] = useState<"github" | "x" | null>(null);
   const [active, setActive] = useState<ActivePublishSession | null>(null);
+  const [pendingOpenId, setPendingOpenId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -69,6 +70,7 @@ export function PublisherPortal({ themeRequestId }: { themeRequestId?: string })
   const [errors, setErrors] = useState<string[]>([]);
   const [showCode, setShowCode] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const activePanelRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -140,6 +142,16 @@ export function PublisherPortal({ themeRequestId }: { themeRequestId?: string })
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [activeId, activeStatus, load]);
 
+  useEffect(() => {
+    if (!pendingOpenId || activeId !== pendingOpenId) return;
+    const frame = window.requestAnimationFrame(() => {
+      activePanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      activePanelRef.current?.focus({ preventScroll: true });
+      setPendingOpenId(null);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [activeId, pendingOpenId]);
+
   const secondsRemaining = useMemo(() => active ? Math.max(0, Math.ceil((new Date(active.expiresAt).getTime() - now) / 1_000)) : 0, [active, now]);
   const displayedPrompt = useMemo(() => {
     if (!active?.prompt || !active.capabilityCode || showCode) return active?.prompt ?? "";
@@ -196,6 +208,7 @@ export function PublisherPortal({ themeRequestId }: { themeRequestId?: string })
 
   function openActivity(item: PublishSession) {
     setActive((current) => current?.id === item.id ? current : item);
+    setPendingOpenId(item.id);
     setShowCode(false);
     setNow(Date.now());
     setErrors([]);
@@ -338,7 +351,7 @@ export function PublisherPortal({ themeRequestId }: { themeRequestId?: string })
         <button className="button button--dark button--wide" disabled={creating || loading || !selectedAuthorPlatform} type="submit">{creating ? <><SpinnerGap className="spin" size={18} /> Creating session…</> : <>Create Publishing Session Prompt <span aria-hidden="true">↗</span></>}</button>
       </form>
 
-      {active ? <div className="publish-session-panel" aria-live="polite">
+      {active ? <div aria-label="Selected publishing activity" aria-live="polite" className="publish-session-panel" ref={activePanelRef} tabIndex={-1}>
         <div className="publish-session-heading"><div><span className={`status-pill status-pill--publish-${active.status}`}>{publishStatusCopy[active.status]}</span><strong>{active.themeId ? `${active.themeId}@${active.version}` : "One publishing session"}</strong></div><span className={secondsRemaining < 120 ? "session-expiry session-expiry--urgent" : "session-expiry"}>{terminalStatuses.has(active.status) ? "Session closed" : `${Math.floor(secondsRemaining / 60)}:${String(secondsRemaining % 60).padStart(2, "0")} remaining`}</span></div>
         {active.status === "build_created" && active.prompt && active.capabilityCode ? <CapabilityPanel active={active} displayedPrompt={displayedPrompt} showCode={showCode} setShowCode={setShowCode} copy={copy} label="Session" /> : null}
         {active.draft && draftConfirmationStatuses.has(active.status) ? <DraftConfirmation session={active} confirming={confirming} onConfirm={confirmDraft} /> : null}
@@ -361,7 +374,7 @@ export function PublisherPortal({ themeRequestId }: { themeRequestId?: string })
       <div className="portal-section-heading"><span className="eyebrow">RECENT ACTIVITY</span><button className="text-button" disabled={loading} onClick={() => { setLoading(true); void load(); }} type="button">Refresh</button></div>
       {loading && !publishSessions.length ? <p className="muted-row"><SpinnerGap className="spin" size={17} /> Loading…</p> : null}
       {!loading && !publishSessions.length ? <div className="empty-submissions"><Clock size={25} /><h3>No publishing sessions yet</h3><p>Choose one public contributor profile and create the single Prompt that Codex will use from draft through release.</p></div> : null}
-      <div className="submission-list publish-session-list">{publishSessions.map((item) => <article className="submission-row publish-activity-row" key={item.id}><div className="publish-activity-status"><span className={`status-pill status-pill--publish-${item.status}`}>{publishStatusCopy[item.status]}</span><button aria-label={`Remove ${item.themeId ? `${item.themeId} ${item.version}` : "publishing activity"}`} className="activity-remove-button" disabled={removingSessionId === item.id} onClick={() => void removeActivity(item.id)} title="Remove from recent activity" type="button">{removingSessionId === item.id ? <SpinnerGap className="spin" size={15} /> : <Trash size={15} />}</button></div><button className="publish-activity-open" onClick={() => openActivity(item)} type="button"><span><strong>{item.themeId ? `${item.themeId}@${item.version}` : "Awaiting Build validation"}</strong><small>{item.validation?.errors?.[0] ?? item.decisionReason ?? `Created ${formatDate(item.createdAt)} · build attempt ${item.attemptCount}/3`}</small></span><span>{item.draft && !terminalStatuses.has(item.status) ? "Continue" : "Open"} <ArrowRight size={14} /></span></button></article>)}</div>
+      <div className="submission-list publish-session-list">{publishSessions.map((item) => { const selected = active?.id === item.id; return <article className={selected ? "submission-row publish-activity-row publish-activity-row--selected" : "submission-row publish-activity-row"} key={item.id}><div className="publish-activity-status"><span className={`status-pill status-pill--publish-${item.status}`}>{publishStatusCopy[item.status]}</span><button aria-label={`Remove ${item.themeId ? `${item.themeId} ${item.version}` : "publishing activity"}`} className="activity-remove-button" disabled={removingSessionId === item.id} onClick={() => void removeActivity(item.id)} title="Remove from recent activity" type="button">{removingSessionId === item.id ? <SpinnerGap className="spin" size={15} /> : <Trash size={15} />}</button></div><button aria-pressed={selected} className="publish-activity-open" onClick={() => openActivity(item)} type="button"><span><strong>{item.themeId ? `${item.themeId}@${item.version}` : "Awaiting Build validation"}</strong><small>{item.validation?.errors?.[0] ?? item.decisionReason ?? `Created ${formatDate(item.createdAt)} · build attempt ${item.attemptCount}/3`}</small></span><span>{selected ? "Selected" : item.draft && !terminalStatuses.has(item.status) ? "Continue" : "Open"} <ArrowRight size={14} /></span></button></article>; })}</div>
       {submissions.length ? <div className="published-history"><span className="eyebrow">THEME RELEASES</span><div className="submission-list">{submissions.map((item) => { const authors = item.authors?.length ? item.authors : item.authorUrl && item.authorPlatform ? [{ platform: item.authorPlatform, provider: item.authorPlatform, username: item.author ?? "Author", displayName: item.author ?? "Author", url: item.authorUrl }] : []; return <article className="submission-row" key={item.id}><span className={`status-pill status-pill--${item.status}`}>{submissionStatusCopy[item.status]}</span><h3>{item.name}</h3><p><code>{item.themeId}@{item.version}</code> · {formatDate(item.createdAt)}</p>{item.status === "published" ? <><p className="submission-author">Published in {item.category ?? "aesthetic"}{authors.map((author) => <span key={author.platform}> · <a href={author.url} rel="noreferrer" target="_blank">{author.displayName} on {author.platform === "x" ? "X" : "GitHub"} ↗</a></span>)}</p><code className="install-command">{installCommand(item.themeId, item.version)}</code></> : null}</article>; })}</div></div> : null}
     </section>
 

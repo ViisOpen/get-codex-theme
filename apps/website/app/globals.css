@@ -1863,7 +1863,8 @@ em { font-weight: 400; }
 .coverage-report { background: #e8e3fa; border: 1px solid #c9bdec; border-radius: 14px; color: #40345f; display: grid; font-size: 11px; gap: 5px; line-height: 1.45; margin: 15px 0 0 57px; padding: 16px; }
 .coverage-report > div { display: flex; flex-direction: column; gap: 5px; margin-bottom: 5px; }
 .coverage-report p { margin: 0; }
-.publish-session-panel { background: #fff; border: 1px solid #c9c2b7; border-radius: 16px; display: grid; gap: 14px; margin: 18px 0 0 57px; padding: 17px; }
+.publish-session-panel { background: #fff; border: 1px solid #c9c2b7; border-radius: 16px; display: grid; gap: 14px; margin: 18px 0 0 57px; padding: 17px; scroll-margin-top: 24px; }
+.publish-session-panel:focus-visible { outline: 2px solid #8d79f6; outline-offset: 4px; }
 .publish-session-heading { align-items: flex-start; display: flex; gap: 12px; justify-content: space-between; }
 .publish-session-heading > div { align-items: flex-start; display: flex; flex-direction: column; gap: 9px; }
 .publish-session-heading strong { font-size: 14px; }
@@ -1929,6 +1930,7 @@ em { font-weight: 400; }
 .submission-row h3 { font-family: var(--font-body),sans-serif; font-size: 15px; font-weight: 600; margin: 12px 0 5px; }
 .submission-row p { color: var(--muted); font-size: 11px; line-height: 1.45; margin: 0; }
 .publish-activity-row { padding: 0; transition: border-color .16s ease,box-shadow .16s ease,transform .16s ease; }
+.publish-activity-row--selected { border-color: rgba(101,84,185,.52); box-shadow: 0 10px 24px rgba(71,57,113,.1); }
 .publish-activity-row:has(.publish-activity-open:hover),.publish-activity-row:has(.publish-activity-open:focus-visible) { border-color: rgba(101,84,185,.38); box-shadow: 0 10px 24px rgba(71,57,113,.08); transform: translateY(-1px); }
 .publish-activity-status { align-items: center; display: flex; justify-content: space-between; padding: 15px 15px 0 17px; }
 .activity-remove-button { align-items: center; background: transparent; border: 0; border-radius: 50%; color: #8b867e; cursor: pointer; display: inline-flex; height: 30px; justify-content: center; padding: 0; width: 30px; }

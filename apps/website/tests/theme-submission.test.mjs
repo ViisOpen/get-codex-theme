@@ -264,6 +264,10 @@ test("agent publishing keeps capabilities hashed and performs bounded quarantine
   assert.match(sessions, /isNull\(publishSessions\.archivedAt\)/);
   assert.match(sessions, /archivePublishSession/);
   assert.match(sessions, /resumePublishSession/);
+  assert.match(sessions, /findPublishSessionRepairContext/);
+  assert.match(sessions, /eq\(publishValidationRuns\.valid, 0\)/);
+  assert.match(sessions, /return \{ session: restored, code, discardedDraftKeys: \[\], discardedArchiveKey: null, repairContext \}/);
+  assert.match(sessions, /validationJson: repairContext/);
   assert.match(sessionRoute, /archivePublishSession/);
   assert.match(resumeRoute, /requireTrustedBrowserMutation/);
   assert.match(resumeRoute, /buildCodexBuildPrompt/);
@@ -282,6 +286,9 @@ test("agent publishing keeps capabilities hashed and performs bounded quarantine
   assert.match(portal, /Remove activity/);
   assert.match(portal, /Continue/);
   assert.match(portal, /window\.confirm/);
+  assert.match(portal, /scrollIntoView\(\{ behavior: "smooth", block: "start" \}\)/);
+  assert.match(portal, /activePanelRef\.current\?\.focus\(\{ preventScroll: true \}\)/);
+  assert.match(portal, /aria-pressed=\{selected\}/);
   assert.doesNotMatch(sessionsIndex, /expiredDrafts|draftAssetKeys/);
 });
 

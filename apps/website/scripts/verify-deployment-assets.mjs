@@ -1,5 +1,6 @@
 const baseUrl = new URL(process.env.DEPLOYMENT_URL ?? "https://getcodextheme.com");
-const attempts = 5;
+const attempts = 12;
+const retryDelayMs = 5_000;
 
 function expectedContentType(pathname) {
   if (pathname.endsWith(".css")) return "text/css";
@@ -45,7 +46,7 @@ for (let attempt = 1; attempt <= attempts; attempt += 1) {
     process.exit(0);
   } catch (error) {
     lastError = error;
-    if (attempt < attempts) await new Promise((resolve) => setTimeout(resolve, 1_000));
+    if (attempt < attempts) await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
   }
 }
 
